@@ -1,4 +1,4 @@
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -23,13 +23,12 @@ export type IncidentRecord = {
 };
 
 export class StateStore {
-  private readonly db: Database.Database;
+  private readonly db: DatabaseSync;
 
   constructor(databasePath: string) {
     mkdirSync(dirname(databasePath), { recursive: true });
-    this.db = new Database(databasePath);
-    this.db.pragma("journal_mode = WAL");
-    this.db.pragma("foreign_keys = ON");
+    this.db = new DatabaseSync(databasePath);
+    this.db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS incidents (
         id TEXT PRIMARY KEY,
@@ -63,19 +62,20 @@ export class StateStore {
     this.db.prepare(`
       INSERT INTO incidents
         (id, workflow_run_id, repository, status, summary, created_at, updated_at)
-      VALUES
-        (@id, @workflowRunId, @repository, @status, @summary, @createdAt, @updatedAt)
-    `).run({
-      id: input.id,
-      workflowRunId: input.workflowRunId,
-      repository: input.repository,
-      status: input.status ?? "detected",
-      summary: input.summary ?? null,
-      createdAt: now,
-      updatedAt: now
-    });
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      input.id,
+      input.workflowRunId,
+      input.repository,
+      input.status ?? "detected",
+      input.summary ?? null,
+      now,
+      now
+    );
 
-    return this.getIncident(input.id)!;
+    const incident = this.getIncident(input.id);
+    if (!incident) throw new Error("Incident insert did not persist.");
+    return incident;
   }
 
   getIncident(id: string): IncidentRecord | undefined {
@@ -87,9 +87,10 @@ export class StateStore {
   }
 
   listIncidents(limit = 50): IncidentRecord[] {
+    const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
     const rows = this.db.prepare(
       "SELECT * FROM incidents ORDER BY created_at DESC LIMIT ?"
-    ).all(limit) as Record<string, unknown>[];
+    ).all(safeLimit) as Record<string, unknown>[];
 
     return rows.map(mapIncident);
   }
@@ -103,14 +104,14 @@ export class StateStore {
 
     this.db.prepare(`
       UPDATE incidents
-      SET status = @status, summary = @summary, updated_at = @updatedAt
-      WHERE id = @id
-    `).run({
-      id,
-      status: update.status ?? current.status,
-      summary: update.summary === undefined ? current.summary : update.summary,
-      updatedAt: new Date().toISOString()
-    });
+      SET status = ?, summary = ?, updated_at = ?
+      WHERE id = ?
+    `).run(
+      update.status ?? current.status,
+      update.summary === undefined ? current.summary : update.summary,
+      new Date().toISOString(),
+      id
+    );
 
     return this.getIncident(id);
   }
@@ -123,14 +124,14 @@ export class StateStore {
   }): void {
     this.db.prepare(`
       INSERT INTO audit_events (id, incident_id, event_type, occurred_at, payload_json)
-      VALUES (@id, @incidentId, @eventType, @occurredAt, @payloadJson)
-    `).run({
-      id: input.id,
-      incidentId: input.incidentId ?? null,
-      eventType: input.eventType,
-      occurredAt: new Date().toISOString(),
-      payloadJson: JSON.stringify(input.payload)
-    });
+      VALUES (?, ?, ?, ?, ?)
+    `).run(
+      input.id,
+      input.incidentId ?? null,
+      input.eventType,
+      new Date().toISOString(),
+      JSON.stringify(input.payload)
+    );
   }
 
   close(): void {
