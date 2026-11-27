@@ -1,0 +1,2 @@
+track = "Developer Workflow"
+pitch = "Investigates failed GitHub Actions runs, prepares bounded repairs in isolated branches, verifies them without secrets, and opens evidence-backed pull requests."
