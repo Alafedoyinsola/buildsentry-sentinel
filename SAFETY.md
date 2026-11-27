@@ -23,7 +23,7 @@ Untrusted content may contain prompt injection, requests to reveal secrets, inst
 5. **Bounded repair.** Two attempts maximum, one retry maximum, five changed files total.
 6. **Bounded execution.** One concurrent incident, 15 minutes per incident, 10 minutes per verification attempt, and a configured hard model-spend ceiling. If provider pricing cannot be calculated safely, paid model calls are disabled.
 7. **Human-controlled merge.** BuildSentry may open a PR after green verification. It has no merge feature. Protect the default branch with a required independent review and no bypass actor.
-8. **Kill switch.** A single operator action sets a durable stop state, aborts active requests where supported, prevents new writes and leaves an audit event.
+8. **Kill switch.** A single operator action must set a durable stop state, abort active requests where supported, prevent new writes and leave an audit event.
 9. **Audit trail.** Record incident ID, run ID, timestamps, evidence references, model/provider and usage, tool calls, changed paths, patch hashes, verification run IDs, decisions and stop reasons. Redact credentials and sensitive log values.
 10. **Honest outcomes.** A PR is created only after the required verification succeeds. Failure, timeout or uncertainty produces a stopped incident, never a success claim.
 
@@ -45,6 +45,19 @@ Use a fine-grained credential limited to the two BuildSentry repositories and on
 
 GitHub's token permission model does not provide a separate "create PR but cannot merge" permission. Enforce human review with a default-branch ruleset/branch protection that requires an independent approval, requires PRs, and has no bypass actor. The application also contains no merge operation.
 
-## Implementation status
+## Implemented at the first runtime checkpoint
 
-At initial bootstrap, these are design requirements, not claims that runtime enforcement is complete. Each control must gain an automated test before being marked implemented.
+The following controls have code and automated tests on `feat/runtime-bootstrap`:
+
+- Configuration parsing rejects limits above 15 minutes, one concurrent incident, two repair attempts, five changed files, and ten minutes per verification attempt.
+- Repair validation restricts proposed paths to TypeScript files under `src/` and `tests/`, rejects traversal, executable/symlink modes, duplicate paths, files above 64 KiB and patches above 128 KiB.
+- SQLite schema constraints reject incident attempt counts above two and changed-file counts above five.
+- JSONL trace writes are serialized and redact sensitive field names, GitHub token formats, bearer tokens and common API-key formats.
+- The local HTTP server binds to loopback only. Its kill-switch endpoint writes a stop marker and an audit event.
+- The GitHub adapter currently performs only a read-only repository identity check.
+
+## Not implemented yet
+
+The runtime does not yet poll workflow runs, collect job logs, coordinate incidents, call a hosted model, apply patches, observe verification runs, create pull requests, cancel in-flight orchestration, or provide a live dashboard. The kill-switch marker is recorded and exposed in status, but end-to-end enforcement across a running agent is still pending. Do not claim those controls are complete until code and tests demonstrate them.
+
+Paid model execution remains disabled. The main repository's default branch is not yet protected by a required independent review; configure that before relying on PR review as a security boundary.
