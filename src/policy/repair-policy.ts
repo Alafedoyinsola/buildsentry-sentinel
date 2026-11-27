@@ -8,7 +8,7 @@ export type PolicyResult =
   | { allowed: true; normalizedPaths: string[] }
   | { allowed: false; reason: string };
 
-const ALLOWED_ROOTS = ["src/", "tests/"];
+const ALLOWED_ROOTS = ["src/logic/", "tests/"];
 
 export function validateRepairPaths(
   proposedPaths: string[],
