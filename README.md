@@ -3,7 +3,7 @@
 BuildSentry Sentinel is an autonomous incident-response agent for GitHub Actions failures. It investigates a failed run, gathers repository evidence, proposes a bounded repair, verifies the change in a secret-free GitHub-hosted runner, and opens an evidence-backed pull request when verification succeeds.
 
 **Track:** Developer Workflow  
-**Status:** Hackathon build in progress (Agentware, 27–30 November 2026)
+**Status:** Design specification (Agentware hackathon, 27–30 November 2026). Runtime not yet committed.
 
 ## The job
 
@@ -31,14 +31,34 @@ If the first verification fails, it may make one evidence-based correction. If t
 
 ## Repository status
 
-The initial repository bootstrap is being created at kickoff. Runtime implementation, tests, trace examples and the judge setup path are still in progress. Documentation will be updated to distinguish implemented controls from planned controls.
+This repository currently holds the **design specification only**: the agent contract, safety policy, architecture and build plan. No runtime code, tests or lockfile have been committed yet, so there is nothing to install or run. The controls described here are requirements, not implemented features, until code and tests land for each one (see [SAFETY.md](SAFETY.md#implementation-status)).
 
-## Development
+| File | Contents |
+|---|---|
+| [`AGENT.md`](AGENT.md) | Trigger, terminal outcomes, tool boundary, repair policy and human responsibilities |
+| [`SAFETY.md`](SAFETY.md) | Threat model, non-negotiable controls, resource limits and credential guidance |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | End-to-end flow, trust boundaries and planned components |
+| [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) | Checkpoint plan for the 23-hour MVP |
+| [`.env.example`](.env.example) | Planned configuration surface |
 
-The exact install and run commands will be added after the runtime scaffold and lockfile are committed. Do not put credentials in this repository. Copy `.env.example` to `.env` locally and use a repository-scoped GitHub token.
+The target repository for demos is [buildsentry-sentinel-lab](https://github.com/Alafedoyinsola/buildsentry-sentinel-lab), a disposable TypeScript project with a deliberately failing test.
+
+## Planned configuration
+
+Copy `.env.example` to `.env` locally once the runtime exists. Never commit `.env` or real credentials.
+
+| Group | Variables | Notes |
+|---|---|---|
+| Server | `NODE_ENV`, `PORT` | Defaults `development`, `3000` |
+| GitHub | `GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BASE_BRANCH`, `GITHUB_POLL_INTERVAL_MS` | Fine-grained token scoped to the two BuildSentry repos; defaults target the lab repo and poll every 30 s |
+| Model | `MODEL_PROVIDER`, `MODEL_NAME`, `MODEL_API_KEY`, `ALLOW_PAID_MODEL`, `MAX_MODEL_COST_USD` | `mock` provider by default; paid calls stay off unless explicitly allowed, capped at $0.25 |
+| Limits | `MAX_INCIDENT_MINUTES`, `MAX_CONCURRENT_INCIDENTS`, `MAX_REPAIR_ATTEMPTS`, `MAX_CHANGED_FILES`, `MAX_VERIFICATION_MINUTES` | Defaults 15, 1, 2, 5, 10 |
+| State | `DATABASE_PATH`, `TRACES_DIR`, `KILL_SWITCH_FILE` | SQLite state, JSONL traces and the kill-switch file |
 
 ## Submission target
 
 A public OSI-approved project that a judge can install from the README in under 15 minutes, run against the included lab repository, observe through a live trace, and test against the official Agentware Trap Pack.
 
-See [AGENT.md](AGENT.md), [SAFETY.md](SAFETY.md), and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## License
+
+MIT. See [LICENSE](LICENSE).
